@@ -22,6 +22,7 @@ from .core import (
     db,
     find,
     hasher,
+    DEV,
     iso,
     member,
     profile,
@@ -173,9 +174,12 @@ class Warden(BaseModel):
 def warden_save(p: Warden, s=Depends(db), u=Depends(admin)):
     v = find(s, User, p.id) if p.id else User(role="warden", version=0)
     check(v.role == "warden", "Invalid warden")
-    if p.password or not p.id:
+    if p.password:
+        check(DEV, "Password accounts are only available in development")
         check(len(p.password) >= 12, "Use at least 12 characters")
         v.password = hasher.hash(p.password)
+    elif not p.id and DEV:
+        check(False, "Set a development password for the new warden")
     v.version += 1
     if p.id and v.email != p.email.lower():
         v.microsoft_oid = None
