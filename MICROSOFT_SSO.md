@@ -47,6 +47,15 @@ When editing a student's or warden's institutional email via admin, the old Micr
 
 The current implementation does not use Microsoft Graph. If an institution's preferred_username is not its directory email, IT must align the official directory record before enabling that account. Do not disable identity checks or map users purely by their email domain.
 
+## Existing seeded administrator identity
+
+If you already used the demo initialization, the administrator is admin@campus.edu. Changing ADMIN_EMAIL in .env alone will NOT change the existing database user. After the Microsoft schema migration, have your authorized database operator verify the administrator's college Microsoft email and run:
+
+    cd /d D:\\HostelEase\\hostel-system\\backend
+    .venv\\Scripts\\python set_admin_email.py verified.admin@yourcollege.edu
+
+The command requires typing the exact new email to confirm and invalidates existing sessions. It changes no permissions or roles. Do not replace this step with direct user self-registration. Wardens are provisioned using the admin Wardens page: in production the password field may be empty for Microsoft-only users; the existing block assignments and permissions still apply.
+
 ## Repair existing demo login
 
 The original setup_demo.py intentionally aborts if backend\.env or the database already exists. This is why rerunning it does not reliably fix missing seed accounts. With DEV_MODE=true and a demo-policy database only, run:
