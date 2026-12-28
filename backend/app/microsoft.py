@@ -101,7 +101,8 @@ def validate_claims(claims, nonce):
     """Verify institutional tenant, nonce and usable directory identity after signature validation."""
     if not hmac.compare_digest(str(claims.get("nonce", "")), nonce):
         raise ValueError("nonce")
-    if claims.get("tid", "").lower() != TENANT.lower():
+    tid = claims.get("tid")
+    if not isinstance(tid, str) or tid.lower() != TENANT.lower():
         raise ValueError("tenant")
     oid = claims.get("oid", "")
     if not isinstance(oid, str) or not GUID.fullmatch(oid):
