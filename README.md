@@ -1,5 +1,7 @@
 # HostelEase
 
+> **Microsoft Entra / Outlook sign-in:** This feature branch adds university single-tenant SSO. See [MICROSOFT_SSO.md](MICROSOFT_SSO.md) for Entra app registration, secure configuration, existing-MySQL migration, and a safe fix for demo invalid-credentials errors. Production Microsoft sign-in needs real university IT approval and credentials; it is not available merely by running the code.
+
 HostelEase runs a React/Vite portal and a FastAPI service backed by MySQL. The three portals share one sign-in page. The API decides which records each user can access. All included names and campus.edu identities are fictional test data.
 
 ## Start locally on Windows
@@ -16,6 +18,8 @@ npm ci
 cd ..
 start.cmd
 ```
+
+After updating an existing checkout to the Microsoft feature branch, back up the database and run `cd backend` followed by `.venv\Scripts\python migrate_microsoft.py` once before starting the server. You can repair incomplete sample accounts with `.venv\Scripts\python repair_demo.py`; reset existing fictional demo passwords only with the explicit `--reset-demo-passwords` flag, never in production.
 
 The setup script prompts once for the local MySQL root password. It creates a dedicated hostel user, hostelease database, generated password and signing key in backend\.env, tables, sample accounts and campus. It refuses to overwrite an existing configuration, database or user. It does not store the root password. Keep .env private. If seeding stops after .env is created, fix the reported issue and retry `.venv\Scripts\python seed.py --campus` in backend.
 
@@ -122,7 +126,7 @@ notepad init.sql
 mysql -u root -p < init.sql
 ```
 
-3. Set ADMIN_EMAIL to the real administrator, ORIGIN to the exact public HTTPS origin without a trailing slash and SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD and SMTP_FROM for a STARTTLS relay. Set DEV_MODE=false. Run `.venv\Scripts\python seed.py --campus` and supply a unique admin password when prompted. Revoke runtime CREATE, REFERENCES and INDEX grants after setup. Use TLS for remote MySQL.
+3. Follow MICROSOFT_SSO.md to register a university single-tenant Entra application and configure the actual tenant ID, application client ID, secret and HTTPS redirect URI. Set ADMIN_EMAIL to the real administrator **before the first seed** (changing the .env value later does not update an existing admin record). Set ORIGIN to the exact public HTTPS origin without a trailing slash and DEV_MODE=false. Configure SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD and SMTP_FROM only if you explicitly enable legacy email OTP registration; Microsoft sign-in does not require SMTP. Run `.venv\Scripts\python seed.py --campus` and supply a unique admin password when prompted. Revoke runtime CREATE, REFERENCES and INDEX grants after setup. Use TLS for remote MySQL.
 4. Serve frontend/dist on an HTTPS server with SPA fallback to index.html. Proxy /api/ to Uvicorn on loopback and support WebSocket upgrade on /api/live. Preserve Origin. Only trust forwarded client IP headers from the controlled proxy. Configure request size limits, security headers, watchdog restarts and a monitored health check. Do not expose Vite to the internet.
 5. Test email delivery, verify assigned blocks and sign-off policy, reconcile imports against source totals, and test backup restoration. Restrict export access and retention, centralize logs, monitor expiry failures and review authentication and privacy with campus IT before release.
 6. Load-test realistic shared-campus traffic before opening admissions. Current in-process limits are 30 authentication requests and 1,200 other HTTP requests per client IP per minute. Tune for campus NAT and use a trusted edge limiter. The global mutation lock favors correctness over throughput. Measure lock waits and WebSocket fan-out. Multi-worker deployment needs shared invalidation, rate limiting, and scheduler coordination first.
