@@ -43,6 +43,11 @@ def digest(u, code):
     return hmac.digest(SECRET.encode(), f"{u.id}/{code}".encode(), "sha256").hex()
 
 
+def issue_session(response: Response, u):
+    token = jwt.encode(dict(sub=str(u.id), v=u.version, exp=int(time.time()) + 7200), SECRET, algorithm="HS256")
+    response.set_cookie("session", token, max_age=7200, httponly=True, samesite="strict", secure=not DEV, path="/api")
+
+
 def directory(s, p):
     return s.scalar(
         select(User)
@@ -59,6 +64,7 @@ def directory(s, p):
 
 @router.post("/register")
 def register(p: Register, s=Depends(db)):
+    check(DEV or env("ALLOW_EMAIL_REGISTRATION", "false").lower() == "true", "Use Microsoft sign-in", 403)
     u = directory(s, p)
     if not u:
         return {}
@@ -94,6 +100,7 @@ def register(p: Register, s=Depends(db)):
 
 @router.post("/verify")
 def verify(p: Verify, s=Depends(db)):
+    check(DEV or env("ALLOW_EMAIL_REGISTRATION", "false").lower() == "true", "Use Microsoft sign-in", 403)
     u = directory(s, p)
     if (
         not u
@@ -116,26 +123,14 @@ dummy = hasher.hash(secrets.token_hex())
 
 @router.post("/login")
 def login(p: Login, response: Response, s=Depends(db)):
+    check(DEV or env("ALLOW_PASSWORD_LOGIN", "false").lower() == "true", "Use Microsoft sign-in", 403)
     u = s.scalar(select(User).filter_by(email=p.email.lower()))
     try:
         valid = hasher.verify(u.password if u and u.password else dummy, p.password)
     except Exception:
         valid = False
     check(valid and u and u.enabled and u.password, "Invalid credentials", 401)
-    token = jwt.encode(
-        dict(sub=str(u.id), v=u.version, exp=int(time.time()) + 7200),
-        SECRET,
-        algorithm="HS256",
-    )
-    response.set_cookie(
-        "session",
-        token,
-        max_age=7200,
-        httponly=True,
-        samesite="strict",
-        secure=not DEV,
-        path="/api",
-    )
+    issue_session(response, u)
     save(s, u, "Signed in")
     return profile(u)
 
