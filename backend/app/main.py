@@ -5,7 +5,7 @@ from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy.exc import IntegrityError, OperationalError
 from apscheduler.schedulers.background import BackgroundScheduler
-from . import auth, admin as management, groups, booking, views, sheets
+from . import auth, microsoft, admin as management, groups, booking, views, sheets
 from .models import Block, Policy
 from .core import DEV, ORIGIN, Request, Session, env, events, identity, scope, select
 
@@ -31,10 +31,12 @@ async def publish():
 
 @contextlib.asynccontextmanager
 async def lifespan(app):
-    if not DEV and not all(
+    if not DEV and env("ALLOW_EMAIL_REGISTRATION", "false").lower() == "true" and not all(
         env(k) for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "SMTP_FROM")
     ):
-        raise RuntimeError("Configure SMTP")
+        raise RuntimeError("Configure SMTP to enable email registration")
+    if not DEV and not microsoft.settings_valid():
+        raise RuntimeError("Configure valid single-tenant Microsoft Entra settings")
     with Session() as s:
         if s.get(Policy, 1).demo != DEV:
             raise RuntimeError("Database mode mismatch")
@@ -59,7 +61,7 @@ app = FastAPI(
     redoc_url=None,
     openapi_url="/openapi.json" if DEV else None,
 )
-for module in (auth, management, groups, booking, views, sheets):
+for module in (auth, microsoft, management, groups, booking, views, sheets):
     app.include_router(module.router, prefix="/api")
 limits = Counter()
 minute = 0
