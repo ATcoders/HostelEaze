@@ -140,6 +140,7 @@ def update_student(s, p):
         if v.email != p.email.lower():
             v.password = None
             v.otp = None
+            v.microsoft_oid = None
         v.version += 1
     v.name = p.name
     v.enrollment = p.enrollment.upper()
@@ -176,6 +177,8 @@ def warden_save(p: Warden, s=Depends(db), u=Depends(admin)):
         check(len(p.password) >= 12, "Use at least 12 characters")
         v.password = hasher.hash(p.password)
     v.version += 1
+    if p.id and v.email != p.email.lower():
+        v.microsoft_oid = None
     v.enabled = p.enabled
     v.name = p.name
     v.email = p.email.lower()
