@@ -703,3 +703,12 @@ td small {
     width: 100%;
   }
 }
+
+/* Microsoft Entra sign-in: a single primary action with development login beneath. */
+.microsoft-login { width: 100%; background: white; color: #243b57; border: 1px solid #c5d1df; min-height: 48px; text-align: center; }
+.microsoft-login:hover { background: #f2f6fc; filter: none; }
+.microsoft-login.disabled { cursor: not-allowed; opacity: .55; }
+.ms-grid { display: grid; grid-template-columns: repeat(2, 8px); grid-template-rows: repeat(2, 8px); gap: 2px; margin-right: 6px; }
+.ms-grid i:nth-child(1) { background: #f35325; } .ms-grid i:nth-child(2) { background: #81bc06; }
+.ms-grid i:nth-child(3) { background: #05a6f0; } .ms-grid i:nth-child(4) { background: #ffba08; }
+.auth .login-divider { text-align: center; margin: 6px 0 0; color: var(--muted); font-size: .9rem; }

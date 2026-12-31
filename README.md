@@ -1,130 +1,377 @@
-# HostelEase
+# HostelEase — Smart Hostel Room Allocation System
 
-HostelEase runs a React/Vite portal and a FastAPI service backed by MySQL. The three portals share one sign-in page. The API decides which records each user can access. All included names and campus.edu identities are fictional test data.
+HostelEase is a web application for managing university hostel rooms and students. It replaces manual spreadsheets with a shared system for **students, wardens, and administrators**.
 
-## Start locally on Windows
+Students can find rooms and book available seats. Wardens can check and confirm bookings. Administrators manage hostels, users, policies, and reports.
 
-Install Python 3.12 with the Windows py launcher, Node.js 22.12+ or 24 with npm, and MySQL Community Server 8.4 with a running local service at 127.0.0.1 port 3306. Use a new database for the demo. Extract the ZIP, open Command Prompt inside the extracted hostel-system folder, and run these lines in order.
+> **Project status:** The app and Microsoft sign-in integration are implemented. The Microsoft login feature is on the `feature/microsoft-sso` branch. **Real university Microsoft sign-in is not active until the college registers the application in Microsoft Entra and it is tested with real accounts.** Do not treat the demo as a production deployment.
+
+## 1. What can HostelEase do?
+
+| User | Main features |
+| --- | --- |
+| **Student** | Sign in, browse blocks/floors/rooms, see free seats, reserve a seat, create or join a group of three, view booking status, cancel an eligible temporary booking. |
+| **Warden** | View assigned hostel blocks, check student identity, verify pending bookings, confirm allocations, make permitted manual allocations, and view reports. |
+| **Administrator** | Manage blocks, floors, rooms, students, wardens, permissions, booking rules, imports, exports, audit logs, and dashboards. |
+
+Other features:
+
+- **Three seats per room.** Admins can set a lower usable capacity when needed.
+- **Group booking.** Three students can join a group and request a room together.
+- **Automatic expiry.** Unconfirmed temporary reservations expire after **120 hours (5 days)**. The backend checks for expired bookings every five seconds.
+- **Live updates.** WebSockets notify the frontend when relevant booking data changes.
+- **Import and export.** Admins can import student records and allocations from CSV/XLSX; authorized staff can export reports to Excel.
+- **Role-based permissions.** Users only see and change data allowed by their role and, for wardens, assigned blocks.
+- **Microsoft 365 sign-in.** The feature branch supports university single-tenant Microsoft Entra login, after IT configuration.
+
+## 2. Technology stack
+
+| Part | Technology | Why it is used |
+| --- | --- | --- |
+| Frontend | **React 19** | Builds the student, warden, and admin screens. |
+| Frontend build tool | **Vite 7** | Runs the frontend during development and builds it for deployment. |
+| Routing | **React Router 7** | Moves between pages without reloading the whole site. |
+| API requests | **Axios** | Connects React to the backend. |
+| Charts | **Chart.js** | Displays booking and occupancy statistics. |
+| Icons | **Lucide React** | Provides interface icons. |
+| Styling | **CSS** | Controls the website's appearance. |
+| Backend | **Python 3.12 + FastAPI** | Handles requests, login, permissions, and booking rules. |
+| API server | **Uvicorn** | Runs the FastAPI application. |
+| Database | **MySQL 8.4** | Stores students, rooms, bookings, groups, and history. |
+| Database access | **SQLAlchemy 2 + PyMySQL** | Reads and writes MySQL records. |
+| Password security | **Argon2** | Hashes passwords used by development accounts. |
+| Sessions | **PyJWT + HttpOnly cookies** | Keeps users signed in securely. |
+| University login | **Microsoft Entra ID / OpenID Connect** | Verifies university Microsoft accounts. |
+| Scheduled tasks | **APScheduler** | Expires old bookings and runs periodic checks. |
+| Excel files | **openpyxl** | Reads and creates XLSX files. |
+| Live notifications | **WebSockets** | Tells the interface to refresh when records change. |
+
+**Architecture:** React frontend → FastAPI backend → MySQL database. The browser does not connect directly to MySQL. The backend checks permissions and booking rules before changing records.
+
+## 3. Project folders
+
+```text
+HostelEaze/
+├── backend/
+│   ├── app/
+│   │   ├── main.py          # API server, routes, live updates
+│   │   ├── auth.py          # Local login and registration
+│   │   ├── microsoft.py     # Microsoft Entra sign-in
+│   │   ├── models.py        # Database tables
+│   │   ├── booking.py       # Seat booking and expiry rules
+│   │   ├── groups.py        # Student groups
+│   │   ├── admin.py         # Admin and warden operations
+│   │   ├── views.py         # Dashboards and reports
+│   │   └── sheets.py        # CSV/XLSX import and export
+│   ├── requirements.txt
+│   ├── setup_demo.py        # First-time local demo setup
+│   ├── seed.py              # Create initial database data
+│   ├── migrate_microsoft.py # Add Microsoft account ID column
+│   ├── repair_demo.py       # Repair missing demo accounts
+│   └── .env.example         # Example private settings
+├── frontend/
+│   ├── src/
+│   │   ├── Auth.jsx         # Sign-in page
+│   │   ├── Dashboard.jsx    # Dashboards
+│   │   ├── Explorer.jsx     # Room browsing and booking
+│   │   ├── Management.jsx   # Staff management screens
+│   │   ├── ui.jsx           # Shared UI and API helpers
+│   │   └── main.jsx         # React entry point
+│   └── package.json
+├── samples/                 # Example import files
+├── start.cmd                # Starts local backend and frontend
+├── MICROSOFT_SSO.md         # Full Microsoft setup instructions
+└── README.md
+```
+
+## 4. Run the project on Windows (first time)
+
+### Step 1 — Install these programs
+
+- **Python 3.12** (include the Windows `py` launcher)
+- **Node.js 22.12+** (Node 22 LTS or Node 24) and npm
+- **MySQL Community Server 8.4** running on `127.0.0.1:3306`
+- **Git**, if you want to clone or update the repository
+
+Use an **empty local MySQL database** for the demo. The setup script creates the project's database and database user. You will need the MySQL root password once.
+
+### Step 2 — Download the code
+
+Open **Command Prompt (CMD)** and run:
+
+```cmd
+git clone -b feature/microsoft-sso https://github.com/ATcoders/HostelEaze.git
+cd HostelEaze
+```
+
+If you already downloaded the project, do not clone it again. See **Section 5**.
+
+### Step 3 — Install backend packages
+
+Run these commands inside the project folder:
 
 ```cmd
 cd backend
 py -3.12 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
+```
+
+### Step 4 — Create the demo database
+
+```cmd
 .venv\Scripts\python setup_demo.py
+```
+
+Enter your **local MySQL root password** when prompted. The script creates a demo database, application database user, sample hostels, students, and `backend\.env` configuration.
+
+**Important:** `setup_demo.py` is only for the first installation. It will not overwrite an existing `.env` or database. Do not delete a working database to rerun it.
+
+### Step 5 — Install frontend packages
+
+```cmd
 cd ..\frontend
 npm ci
 cd ..
+```
+
+### Step 6 — Start HostelEase
+
+```cmd
 start.cmd
 ```
 
-The setup script prompts once for the local MySQL root password. It creates a dedicated hostel user, hostelease database, generated password and signing key in backend\.env, tables, sample accounts and campus. It refuses to overwrite an existing configuration, database or user. It does not store the root password. Keep .env private. If seeding stops after .env is created, fix the reported issue and retry `.venv\Scripts\python seed.py --campus` in backend.
+Open **http://localhost:5173** in your browser. Leave the terminal windows open while using the app.
 
-Open [http://localhost:5173](http://localhost:5173) once both processes are ready. Use localhost consistently because the API checks the browser origin. The development API schema is at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs). Submit changes through the frontend. Restart with start.cmd. Stop both processes with Ctrl+C in their windows.
+- Website: http://localhost:5173
+- Backend API documentation (development only): http://127.0.0.1:8000/docs
 
-Alternatively, start the services separately from the project root in two CMD windows.
+To stop the app, press **Ctrl+C** in the running terminal windows.
+
+**If `start.cmd` does not work**, open two CMD windows in the project root and run:
+
+Backend:
 
 ```cmd
 cd backend
 .venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
+Frontend:
+
 ```cmd
 cd frontend
 npm run dev
 ```
 
-### Demo sign-in
+## 5. Already installed HostelEase? Update it safely
 
-All pre-registered demo accounts use **CampusDemo!26**. Use separate browser profiles or private sessions for different users. Ordinary tabs share a login cookie.
+Do not run the first-time setup again. Back up your MySQL database before applying a schema change.
 
-| Account | Purpose |
-| --- | --- |
-| admin@campus.edu | All blocks, policy, users, imports, audit, charts |
-| warden@campus.edu | Blocks C1 and C2 only |
-| s1@campus.edu, s2@campus.edu, s3@campus.edu | Boys’ group test with UNI001, UNI002, UNI003 |
-| s4@campus.edu, s7@campus.edu | Girls’ hostel eligibility |
-| s5@campus.edu, s6@campus.edu | Additional individual bookings |
-| s8@campus.edu | Unregistered entry UNI008. Register, copy the development code on screen and choose a password. |
-
-For a quick demonstration, reserve seat 1 in C1 on floor 1 as s1. Open that room as s2 and choose seat 2. Sign in as the warden, open Pending Verification, check the identity and confirm. For a group test start with three free students, create a group, invite two by exact enrollment, accept in their accounts, then use the creator to reserve an empty room. Staff verify each member before confirming once for all three.
-
-## Campus and allocation rules
-
-- The optional seed creates 12 C blocks, 6 G blocks, 12 floors per block and 20 rooms per floor. This gives 216 floors, 4,320 rooms and 12,960 physical seats. Omit --campus for empty inventory. All navigation comes from the database.
-- Use Hostel Management to add or edit blocks, floors and rooms. Every room has three physical bed records. Setting capacity to one or two disables the highest-numbered seats. A room with fewer than three usable seats cannot take a group. Floors with history cannot be deleted. Disable unused rooms to preserve history.
-- Directory gender eligibility is represented by the official boys or girls hostel category. Students cannot self-select it. The directory, including exact official email and enrollment, is the source of truth. Review records before enabling registration. Changes to a student's email require new verification.
-- A student may leave an open group. A creator can dissolve an open group. Once booked, staff cancellation releases all three seats and closes the group. Individual students can cancel their own temporary seat. Only an admin can exceptionally release a confirmed allocation with a recorded reason. This releases the entire reservation. Reassign via the room panel.
-- Staff manual allocation creates a permanent seat after identity verification. Existing directory entries can be allocated before first login. The admin policy switch pauses student bookings only. Optional partial verification lets staff confirm the whole group after at least one check. The default requires three checks. All unconfirmed members expire together either way.
-- Times are stored in UTC and displayed in the browser's local timezone. The server sets the actual deadline at commit preparation. The UI preview estimates it. The expiry task checks on startup and every five seconds, sends one reminder within the final 24 hours and releases expired claims. A deadline immediately blocks confirmation. Seat availability can lag until the next successful sweep. Clocks on the database and API hosts should be synchronized.
-- Block occupancy means confirmed seats divided by physical seats. Reserved seats appear separately. Pending and expiring counters count seats, including each group member. Charts count bookings once per group when comparing individual and group totals. Disabled seats do not count as free.
-
-## Workbook migration
-
-Import the directory under Students, then allocations under Reservations. Try samples/students.csv and samples/allocations.csv in that order. Files must be UTF-8 CSV or XLSX with the first row as headers on the active worksheet. Keep columns within the first 12 positions. Use text for zero-padded identifiers and fixed values instead of formulas. No merged cells. Convert one-room-per-row sheets into one row per occupied seat. Skip vacant seats. Use batches of at most 5,000 rows, 5 MB per upload, 25 MB uncompressed.
-
-| File | Required headers | Meaning |
-| --- | --- | --- |
-| Directory | name, email, enrollment, category | Category is boys or girls. Enrollment accepts letters, numbers, underscores and hyphens. |
-| Occupants | block, floor, room, seat, enrollment | Existing inventory, physical seat number 1–3 and a directory student. |
-
-Preview simulates the writes in a rolled-back transaction. Review each row, then import valid rows. The API rechecks the file and results, skips conflicts and rejects a changed preview. No import overwrites a confirmed allocation. IDs may have gaps after previews. Large imports serialize other booking changes, so schedule them outside peak booking times.
-
-The staff reports screen exports all matching rows to XLSX, including rows beyond the current page. Filter by status, block, floor, room or exact enrollment. Select Confirmed for current permanent allocations, Pending for holds or All for history. Exports include personal information and should be stored privately.
-
-## Implementation notes
-
-- backend/app/models.py defines SQLAlchemy tables, indexes, foreign keys and checks. seed.py uses metadata.create_all on a fresh database. This is initial creation, not an upgrade process. Plan reviewed migrations for future schema changes.
-- users combines account and directory fields. assignments is the warden-to-block permission table. members holds active group membership. reservations stores lifecycle and team identity. reservation_beds stores both active claims and historical seat associations. CONFIRMED is the permanent allocation state.
-- MySQL InnoDB transactions use READ COMMITTED. A locked policy row serializes non-authentication mutations and the scheduler, and the booking path locks room beds in numerical order. Unique (bed, active) and (user, active) keys use 1 for live claims and NULL for history. A unique user key enforces one current group. The booking service checks exact membership, capacity and eligibility before committing all three claims. Restrict direct table writes since cross-row rules depend on this transaction path.
-- Argon2 passwords, expiring OTP challenges, two-hour JWTs in HttpOnly SameSite cookies, origin validation, session version checks and role checks are implemented. Logout invalidates other sessions for that user. In production the cookie requires HTTPS. Use a single origin for the portal, API and WebSocket.
-- After commits, the WebSocket sends refresh signals without student details. Authorized HTTP queries refresh visible data. The client also reconnects and refreshes periodically. Student inventory summaries share a per-category cache invalidated on inventory changes. Run one API worker per database with this implementation.
-- The React entry point is frontend/src/main.jsx. Dashboard.jsx contains role overviews, groups and charts. Explorer.jsx handles booking and inventory. Management.jsx handles staff workflows. ui.jsx holds shared UI and API helpers.
-
-## Integration tests
-
-Run only against a freshly seeded, disposable demo database. This script creates real reservations, changes expiry timestamps, registers a student and writes import records. Do not run it against a working pilot database. Start with an unused demo setup, stop the API and run from the project root.
+From the existing repository folder:
 
 ```cmd
+git fetch origin
+git switch feature/microsoft-sso
 cd backend
+.venv\Scripts\python migrate_microsoft.py
+.venv\Scripts\python repair_demo.py
+cd ..
+start.cmd
+```
+
+If the feature branch is not available locally, use:
+
+```cmd
+git switch --track origin/feature/microsoft-sso
+```
+
+If you have uncommitted local changes, save or commit them before switching branches. The migration adds a nullable Microsoft account ID to existing users. It does not replace your reservations.
+
+## 6. Demo login details
+
+The fictional accounts below are for **local testing only**, not real university Microsoft accounts.
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Admin | `admin@campus.edu` | `CampusDemo!26` |
+| Warden | `warden@campus.edu` | `CampusDemo!26` |
+| Student | `s1@campus.edu` | `CampusDemo!26` |
+| Student | `s2@campus.edu` | `CampusDemo!26` |
+| Student | `s3@campus.edu` | `CampusDemo!26` |
+
+There are also more sample students. `s8@campus.edu` starts as an unregistered demo student so you can test registration.
+
+**If you see “Invalid credentials”:**
+
+1. Confirm that the backend started successfully and that you are using a demo database with `DEV_MODE=true`.
+2. From the `backend` folder, run `.venv\Scripts\python repair_demo.py`.
+3. Try `s1@campus.edu` with `CampusDemo!26`.
+4. If an **existing fictional demo account** still has a different password, and this is a disposable demo database, run `.venv\Scripts\python repair_demo.py --reset-demo-passwords`.
+
+Never use the reset command on a real university database.
+
+## 7. How to test room booking
+
+**Individual booking:** Sign in as `s1@campus.edu`, choose an available seat, and reserve it. Sign out. Sign in as the warden, open pending verification, check the student, and confirm the allocation.
+
+**Group booking:** Sign in as a student, create a group, and invite two students using their enrollment numbers. Each invited student signs in and accepts. The group creator chooses an available room with three seats. The warden checks the group members and confirms the booking.
+
+Bookings that are not confirmed within **five days** expire automatically.
+
+## 8. Microsoft Outlook / Microsoft 365 login
+
+**Current state:** The code is included, but real sign-in requires a university-approved Microsoft Entra application. Personal `outlook.com` accounts are not automatically eligible.
+
+The process works like this:
+
+1. The student clicks **Sign in with Microsoft**.
+2. Microsoft verifies the university account.
+3. HostelEase checks that the account matches an **enabled student or staff member already in the university directory**.
+4. HostelEase opens the correct dashboard using the role stored in its database.
+
+Microsoft sign-in **does not automatically register new students** or make someone an admin. Existing university records and permissions remain the source of truth.
+
+The university IT team must register an application in **Microsoft Entra admin center**, choose **Single tenant**, configure a Web redirect URL, and provide these values through a private environment configuration:
+
+```env
+ENTRA_TENANT_ID=YOUR-TENANT-GUID
+ENTRA_CLIENT_ID=YOUR-APPLICATION-GUID
+ENTRA_CLIENT_SECRET=YOUR-SECRET-VALUE
+ENTRA_REDIRECT_URI=http://localhost:5173/api/auth/microsoft/callback
+```
+
+These belong in **`backend/.env`**, never in GitHub or screenshots. The secret is the **client secret value**, not the secret ID.
+
+For every setup step, read **[MICROSOFT_SSO.md](MICROSOFT_SSO.md)**.
+
+In production, the website and callback must use **HTTPS**, the database must contain real verified university users, and the system must be tested with real accounts before opening it to students.
+
+## 9. Import students and existing allocations
+
+The administrator can upload **CSV** or **XLSX** files.
+
+**Student directory file** must contain:
+
+```csv
+name,email,enrollment,category
+```
+
+Category must be `boys` or `girls`. Email and enrollment should match the university's official records.
+
+**Existing allocations file** must contain:
+
+```csv
+block,floor,room,seat,enrollment
+```
+
+Import students **before** importing allocations. The relevant hostel blocks and rooms must already exist.
+
+- Use **Students** to import the directory.
+- Use **Reservations** to import occupied seats.
+- Preview the rows first, review errors, and then confirm the import.
+- Upload up to **5,000 rows per batch**.
+- Export authorized allocation reports to Excel from the staff reports screen.
+
+Example files are in the `samples` folder. Exports may contain private student data; keep them secure.
+
+## 10. Important booking rules
+
+- Each room has **three physical seats**. Admins can reduce usable capacity.
+- A student can have only one active seat allocation.
+- Student groups contain up to **three members**.
+- The backend checks seat availability and permissions before saving.
+- A booking must be verified by authorized staff before it becomes confirmed.
+- Unconfirmed reservations expire after **120 hours**.
+- Wardens can manage only their assigned hostel blocks.
+- Confirmed allocations can only be released through permitted staff/admin workflows.
+- Booking history is preserved for auditing.
+
+## 11. Configuration and security
+
+The backend reads private settings from `backend/.env`. Start from `backend/.env.example` only when creating a separate environment.
+
+| Setting | Purpose |
+| --- | --- |
+| `DATABASE_URL` | Connection to MySQL. |
+| `JWT_SECRET` | Signs HostelEase sessions. Use a strong random secret. |
+| `DEV_MODE` | `true` for local demo; `false` for production. |
+| `ORIGIN` | Exact website address, such as `http://localhost:5173`. |
+| `ADMIN_EMAIL` | Initial admin email when first creating the database. |
+| `ENTRA_TENANT_ID` | University Microsoft tenant ID. |
+| `ENTRA_CLIENT_ID` | Registered Microsoft application ID. |
+| `ENTRA_CLIENT_SECRET` | Private Microsoft application secret value. |
+| `ENTRA_REDIRECT_URI` | Exact Microsoft sign-in callback URL. |
+| `ALLOW_PASSWORD_LOGIN` | Optional legacy password login in production; leave `false` for SSO-only use. |
+| `ALLOW_EMAIL_REGISTRATION` | Optional legacy OTP registration in production; leave `false` for SSO-only use. |
+
+Local demo login is available when `DEV_MODE=true`. Production should use a new database, real university records, HTTPS, and institution-approved Entra configuration.
+
+Security features include hashed development passwords, signed sessions in HttpOnly cookies, role checks, booking transaction locks, and Microsoft token validation. These safeguards do **not** replace a real production security review.
+
+## 12. Run tests
+
+**Backend checks** (from the `backend` folder):
+
+```cmd
+.venv\Scripts\python -m unittest discover -s tests -v
+```
+
+**Frontend production build** (from the `frontend` folder):
+
+```cmd
+npm ci
+npm run build
+```
+
+The feature branch also includes GitHub Actions to check Python code and build the frontend.
+
+There are separate integration scripts such as `test_workflow.py` and `test_scheduler.py`. **They change real database records.** Run them only on a new disposable demo database, never on your university or pilot data.
+
+For example, from `backend` on a fresh disposable demo database:
+
+```cmd
 set ALLOW_TEST_WRITES=yes
 .venv\Scripts\python test_workflow.py
 set ALLOW_TEST_WRITES=
 ```
 
-Use a separate fresh demo for each additional test. With the same ALLOW_TEST_WRITES flag, run `.venv\Scripts\python test_scheduler.py` to check XLSX, startup recovery and scheduled expiration. For the optional browser test, run both services on a fresh demo, then in backend run the following.
+Passing automated tests does **not** prove that a real university Microsoft sign-in works; that requires an authorized Entra tenant and staging tests.
 
-```cmd
-set ALLOW_TEST_WRITES=yes
-.venv\Scripts\python -m pip install playwright
-.venv\Scripts\python -m playwright install chromium
-.venv\Scripts\python browser_smoke.py
-set ALLOW_TEST_WRITES=
-```
+## 13. Production deployment checklist
 
-For a frontend release build run these commands from the project root.
+Before a college starts using HostelEase:
 
-```cmd
-cd frontend
-npm ci
-npm run build
-```
+1. Create a **separate production MySQL database**. Do not reuse the demo database or sample accounts.
+2. Configure `DEV_MODE=false`, a strong `JWT_SECRET`, real administrator identity, and private database credentials.
+3. Register the application in the college's **single-tenant Microsoft Entra** directory.
+4. Set the public **HTTPS** origin and matching Entra callback.
+5. Import and verify the official student and staff directory.
+6. Test student, warden, and admin sign-in with real authorized accounts.
+7. Test bookings, cancellation, expiry, permissions, Excel imports, and database backup restoration.
+8. Serve the built React frontend through HTTPS and route `/api` and WebSocket requests to FastAPI.
+9. Set up monitoring, backups, access restrictions, and a security/privacy review.
+10. Load-test the system before allowing large numbers of students to book at once.
 
-## Separate production installation
+**Deployment limitation:** The current scheduler, WebSocket notifications, and rate limits use in-process state. Run **one backend worker** unless you redesign those parts to share state across workers.
 
-1. Use a clean checkout and a new, isolated MySQL instance or schema. Keep DEV_MODE=false from the first seed. The app checks the database mode marker. Never reuse demo accounts or secrets.
-2. Create the virtual environment and install requirements as above. In backend run the following commands to prepare local configuration. Replace CHANGE_PASSWORD in init.sql and .env with the same strong generated alphanumeric database password. Replace REPLACE in .env with the generated signing secret. Adjust schema, host and grant scope as needed. Keep edited files outside version control.
+## 14. Common problems
 
-```cmd
-copy .env.example .env
-.venv\Scripts\python -c "import secrets; print(secrets.token_urlsafe(48))"
-notepad .env
-notepad init.sql
-mysql -u root -p < init.sql
-```
+| Problem | What to check |
+| --- | --- |
+| `vite is not recognized` | Run `npm ci` in `frontend` and retry. |
+| `No module named ...` | Run `.venv\Scripts\python -m pip install -r requirements.txt` in `backend`. |
+| Database connection error | Check that MySQL is running and `DATABASE_URL` is correct. |
+| `Invalid credentials` | Check demo setup and use `repair_demo.py` as explained above. |
+| Microsoft button is disabled | Check Entra settings in `backend/.env` and restart the backend. |
+| Microsoft says account not authorized | Check that the real Microsoft username/email matches an enabled university directory record. |
+| Missing `microsoft_oid` column | Back up the database, then run `migrate_microsoft.py`. |
+| Port 5173 or 8000 already in use | Stop the previous frontend/backend process before restarting. |
 
-3. Set ADMIN_EMAIL to the real administrator, ORIGIN to the exact public HTTPS origin without a trailing slash and SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD and SMTP_FROM for a STARTTLS relay. Set DEV_MODE=false. Run `.venv\Scripts\python seed.py --campus` and supply a unique admin password when prompted. Revoke runtime CREATE, REFERENCES and INDEX grants after setup. Use TLS for remote MySQL.
-4. Serve frontend/dist on an HTTPS server with SPA fallback to index.html. Proxy /api/ to Uvicorn on loopback and support WebSocket upgrade on /api/live. Preserve Origin. Only trust forwarded client IP headers from the controlled proxy. Configure request size limits, security headers, watchdog restarts and a monitored health check. Do not expose Vite to the internet.
-5. Test email delivery, verify assigned blocks and sign-off policy, reconcile imports against source totals, and test backup restoration. Restrict export access and retention, centralize logs, monitor expiry failures and review authentication and privacy with campus IT before release.
-6. Load-test realistic shared-campus traffic before opening admissions. Current in-process limits are 30 authentication requests and 1,200 other HTTP requests per client IP per minute. Tune for campus NAT and use a trusted edge limiter. The global mutation lock favors correctness over throughput. Measure lock waits and WebSocket fan-out. Multi-worker deployment needs shared invalidation, rate limiting, and scheduler coordination first.
+## 15. Repository and documentation
 
-This distribution was exercised on Linux with MySQL 8.4 and browser automation. Windows CMD setup, university SMTP, real spreadsheets, backup recovery and peak traffic require staging validation.
+- **GitHub:** https://github.com/ATcoders/HostelEaze
+- **Microsoft SSO branch:** https://github.com/ATcoders/HostelEaze/tree/feature/microsoft-sso
+- **Microsoft setup guide:** [MICROSOFT_SSO.md](MICROSOFT_SSO.md)
+- **SSO pull request:** https://github.com/ATcoders/HostelEaze/pull/1
+
+**Note:** The Microsoft SSO work is currently on a separate branch and draft pull request, not merged into `main`. This keeps the original version safe while the university configuration and real-account testing are completed.

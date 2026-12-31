@@ -165,7 +165,7 @@ def profile(u):
         category=u.category,
         role=u.role,
         enabled=u.enabled,
-        registered=bool(u.password)
+        registered=bool(u.password or u.microsoft_oid)
     )
 
 

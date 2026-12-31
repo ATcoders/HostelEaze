@@ -44,6 +44,7 @@ class User(Base):
     name = label()
     role = label(10)
     password = C(S(255))
+    microsoft_oid = C(S(36), unique=True, nullable=True)
     enabled = flag()
     version = C(I, default=0)
     enrollment = C(S(40), unique=True)

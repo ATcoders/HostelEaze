@@ -306,11 +306,11 @@ function EditPerson({ role, x, close }) {
           <>
             <label>
               Password{" "}
-              {x.id ? "· blank keeps existing" : "· minimum 12 characters"}
+              {x.id ? "· blank keeps existing" : "· optional for Microsoft sign-in (required for demo mode)"}
               <input
                 type="password"
                 minLength={12}
-                required={!x.id}
+                required={false}
                 {...bind("password")}
               />
             </label>

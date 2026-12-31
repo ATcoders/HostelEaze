@@ -1,10 +1,21 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Brand, Campus, api } from "./ui";
 import { ArrowRight, ShieldCheck } from "lucide-react";
 export default function Auth({ refresh, fail }) {
   const [mode, set] = useState("login"),
     [demo, code] = useState(""),
-    [busy, wait] = useState(false);
+    [busy, wait] = useState(false),
+    [config, configure] = useState({ microsoftEnabled: false, passwordLogin: false, emailRegistration: false });
+  useEffect(() => {
+    api.get("/auth/microsoft/config").then(r => configure(r.data)).catch(fail);
+    const params = new URLSearchParams(window.location.search);
+    const reason = params.get("sso_error");
+    if (reason) {
+      const messages = { configuration: "Microsoft login is not configured yet.", state: "Your sign-in session expired. Please retry.", cancelled: "Microsoft sign-in was cancelled.", authentication: "Microsoft could not verify this sign-in. Please retry.", not_authorized: "Your Microsoft account is not authorized in the university directory. Contact the hostel administrator." };
+      fail(messages[reason] || "Microsoft sign-in failed.");
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+  }, []);
   async function submit(e) {
     e.preventDefault();
     wait(true);
@@ -67,6 +78,20 @@ export default function Auth({ refresh, fail }) {
                 ? "If your details match, use the code sent to your email within 10 minutes."
                 : "Enter the details on your university record."}
           </p>
+          {mode === "login" && (
+            <>
+              <a className={"button microsoft-login" + (!config.microsoftEnabled ? " disabled" : "")}
+                 href={config.microsoftEnabled ? "/api/auth/microsoft/start" : undefined}
+                 aria-disabled={!config.microsoftEnabled}
+                 onClick={e => { if (!config.microsoftEnabled) e.preventDefault(); }}>
+                <span className="ms-grid" aria-hidden="true"><i/><i/><i/><i/></span>
+                Sign in with Microsoft
+              </a>
+              {!config.microsoftEnabled && <small>Microsoft sign-in requires a university Entra app registration.</small>}
+              {config.passwordLogin && <p className="login-divider">Or use a development account</p>}
+            </>
+          )}
+          {(mode !== "login" || config.passwordLogin) && <>
           <label>
             College email
             <input
@@ -109,15 +134,18 @@ export default function Auth({ refresh, fail }) {
                   : "Verify account"}{" "}
             <ArrowRight size={18} />
           </button>
-          <button
+          {mode === "login" && config.emailRegistration && <button
             type="button"
             className="plain"
-            onClick={() => set(mode === "login" ? "register" : "login")}
+            onClick={() => set("register")}>New student? Register here</button>}
+          {mode !== "login" && <button
+            type="button"
+            className="plain"
+            onClick={() => set("login")}
           >
-            {mode === "login"
-              ? "New student? Register here"
-              : "Back to sign in"}
-          </button>
+            Back to sign in
+          </button>}
+          </>}
         </form>
       </section>
     </main>
